@@ -50,14 +50,10 @@ if (fs.existsSync(WEB_APP_DIR)) {
 const CLIENT_DIST = path.resolve(process.cwd(), 'client', 'dist');
 if (fs.existsSync(CLIENT_DIST)) {
   app.get('/', (req: Request, res: Response, next: NextFunction) => {
-    const host = String(req.headers.host || '');
+    const host = String(req.headers.host || '').toLowerCase();
     const ua = String(req.headers['user-agent'] || '');
-    const isTunnelOrMobile =
-      host.includes('trycloudflare.com') ||
-      host.includes('hf.space') ||
-      host.includes('onrender.com') ||
-      /Android|iPhone|iPad|Mobile/i.test(ua);
-    if (isTunnelOrMobile && fs.existsSync(path.join(WEB_APP_DIR, 'index.html'))) {
+    const isLocalDesktop = (host.startsWith('localhost') || host.startsWith('127.0.0.1')) && !/Android|iPhone|iPad|Mobile/i.test(ua);
+    if (!isLocalDesktop && fs.existsSync(path.join(WEB_APP_DIR, 'index.html'))) {
       res.sendFile(path.join(WEB_APP_DIR, 'index.html'));
       return;
     }
