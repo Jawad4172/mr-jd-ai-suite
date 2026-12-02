@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#050814">
+  <title>MR JD • AI Video Suite</title>
+  <link rel="manifest" href="/web/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/web/icon-192.png">
+  <link rel="apple-touch-icon" href="/web/icon-192.png">
+  <style>
+    :root {
+      --bg-dark: #050814;
+      --bg-card: rgba(11, 19, 43, 0.88);
+      --bg-input: rgba(6, 11, 25, 0.92);
+      --cyan: #00f3ff;
+      --cyan-glow: 0 0 15px rgba(0, 243, 255, 0.45);
+      --purple: #bc13fe;
+      --purple-glow: 0 0 15px rgba(188, 19, 254, 0.45);
+      --emerald: #10b981;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --border: rgba(0, 243, 255, 0.25);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(188, 19, 254, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 88% 88%, rgba(0, 243, 255, 0.14) 0%, transparent 42%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 14px 16px;
+      background: rgba(5, 8, 20, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .logo-box { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--cyan);
+      box-shadow: var(--cyan-glow);
+      flex-shrink: 0;
+    }
+    .logo-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .logo-text h1 {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      background: linear-gradient(90deg, var(--cyan), #fff, var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .logo-text p { font-size: 10px; color: var(--cyan); letter-spacing: 1.2px; text-transform: uppercase; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid var(--emerald);
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 10px;
+      color: var(--emerald);
+      font-weight: 800;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .install-pill {
+      display: none;
+      padding: 5px 10px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      color: #000;
+      border: none;
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .welcome-banner {
+      margin: 14px 16px 8px 16px;
+      padding: 18px;
+      background: linear-gradient(135deg, rgba(188, 19, 254, 0.16), rgba(0, 243, 255, 0.16));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      text-align: center;
+    }
+    .welcome-banner h2 {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      color: #fff;
+      text-shadow: var(--cyan-glow);
+      margin-bottom: 5px;
+    }
+    .welcome-banner p { font-size: 12px; color: var(--text-sub); }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 8px 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 1;
+      min-width: 96px;
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: var(--bg-card);
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.22), rgba(188, 19, 254, 0.22));
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: var(--cyan-glow);
+    }
+
+    .content-pane { flex: 1; padding: 8px 16px 24px 16px; display: none; }
+    .content-pane.active { display: block; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .input-box {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid rgba(0, 243, 255, 0.3);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+    .input-box:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0, 243, 255, 0.3); }
+    textarea.input-box { min-height: 100px; resize: vertical; }
+
+    .btn-action {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      text-decoration: none;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--cyan), #00a8ff); color: #000; box-shadow: var(--cyan-glow); }
+    .btn-purple { background: linear-gradient(135deg, var(--purple), #7b2cbf); color: #fff; box-shadow: var(--purple-glow); }
+    .btn-emerald { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
+
+    .quality-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .q-btn {
+      padding: 9px 4px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+    }
+    .q-btn.active {
+      background: rgba(0, 243, 255, 0.16);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 8px rgba(0, 243, 255, 0.3);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .toggle-switch { position: relative; width: 42px; height: 22px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #334155; transition: .3s; border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute; content: "";
+      height: 16px; width: 16px; left: 3px; bottom: 3px;
+      background-color: white; transition: .3s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--cyan); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .result-box {
+      margin-top: 14px;
+      background: rgba(3, 7, 18, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: none;
+    }
+    .video-preview { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+    .video-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); }
+    .video-details h3 { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px; word-break: break-word; }
+    .video-details p { font-size: 11px; color: var(--text-sub); }
+
+    #channelVideosList {
+      max-height: 55vh;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 12px;
+    }
+    .video-row-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background: rgba(3, 7, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+    .video-row-thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+
+    .item-card {
+      background: rgba(3, 7, 18, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .item-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .item-title { font-size: 12px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+    .item-status { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 8px; }
+    .status-queued { background: rgba(148, 163, 184, 0.2); color: var(--text-sub); }
+    .status-downloading { background: rgba(0, 243, 255, 0.2); color: var(--cyan); }
+    .status-completed { background: rgba(16, 185, 129, 0.2); color: var(--emerald); }
+    .status-failed { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .progress-bar-bg { width: 100%; height: 6px; background: #1e293b; border-radius: 6px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--purple)); width: 0%; transition: width 0.3s; }
+
+    #toastNotice {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 243, 255, 0.96);
+      color: #000;
+      padding: 9px 18px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: var(--cyan-glow);
+      display: none;
+      z-index: 300;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    footer {
+      padding: 16px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-sub);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(5, 8, 20, 0.92);
+      margin-top: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="logo-box">
+        <div class="logo-icon"><img src="/web/icon-192.png" alt="MR JD"></div>
+        <div class="logo-text">
+          <h1>MR JD AI SUITE</h1>
+          <p>Web App • Direct Download</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="installBtn" class="install-pill" onclick="installPwa()">📲 Install</button>
+        <div class="status-badge">
+          <div class="status-dot"></div>
+          <span id="statusLabel">ONLINE</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="welcome-banner">
+      <h2>⚡ WELCOME TO MR JD ⚡</h2>
+      <p>4K / 2K / 1080p / MP3 • No Watermark • Direct to Gallery</p>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="showTab('single')">⚡ Single Video</button>
+      <button class="tab-btn" onclick="showTab('bulk')">📁 Bulk Queue</button>
+      <button class="tab-btn" onclick="showTab('channel')">🔍 Channel Scan</button>
+      <button class="tab-btn" onclick="showTab('history')">📜 History</button>
+    </div>
+
+    <!-- TAB 1: Single Video -->
+    <div id="tab-single" class="content-pane active">
+      <div class="card">
+        <div class="card-title">⬇ Instant Video Downloader</div>
+
+        <input type="text" id="singleUrl" class="input-box" placeholder="Paste TikTok, YouTube, Instagram, FB URL...">
+
+        <div style="display:flex; gap:8px;">
+          <button class="btn-action btn-primary" onclick="analyzeSingle()" style="flex:1;">
+            <span>🔍 ANALYZE</span>
+          </button>
+          <button id="quickDlBtn" class="btn-action btn-emerald" onclick="startSingleDownload()" style="flex:1;">
+            <span>⬇ DOWNLOAD</span>
+          </button>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <div style="font-size: 11px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px;">SELECT QUALITY:</div>
+          <div class="quality-grid">
+            <div class="q-btn" onclick="setQuality(this, '4K')">4K (2160p)</div>
+            <div class="q-btn" onclick="setQuality(this, '2K')">2K (1440p)</div>
+            <div class="q-btn active" onclick="setQuality(this, '1080p')">1080p FHD</div>
+            <div class="q-btn" onclick="setQuality(this, '720p')">720p HD</div>
+            <div class="q-btn" onclick="setQuality(this, '480p')">480p SD</div>
+            <div class="q-btn" onclick="setQuality(this, '360p')">360p Low</div>
+            <div class="q-btn" onclick="setQuality(this, '240p')">240p Lite</div>
+            <div class="q-btn" onclick="setQuality(this, 'BEST')">Original Best</div>
+            <div class="q-btn" onclick="setQuality(this, 'MP3')">Audio MP3</div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Remove Watermark (Clean Video)</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="noWatermark" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div id="singleResult" class="result-box">
+          <div class="video-preview">
+            <img id="resThumb" class="video-thumb" src="" alt="Thumbnail">
+            <div class="video-details" style="flex:1;">
+              <h3 id="resTitle">Media Stream Ready</h3>
+              <p id="resPlatform">Platform: Auto Detected</p>
+              <p id="resQuality" style="color: var(--cyan); font-weight: 700;">Quality: 1080p FHD</p>
+            </div>
+          </div>
+          <button id="btnDirectDownload" class="btn-action btn-emerald" onclick="startSingleDownload()">
+            <span>⬇ SAVE VIDEO TO PHONE / GALLERY</span>
+          </button>
+          <a id="manualSaveLink" class="btn-action btn-purple" style="display:none;" download>
+            <span>📁 TAP HERE IF AUTO-SAVE DIDN'T START</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Bulk Queue -->
+    <div id="tab-bulk" class="content-pane">
+      <div class="card">
+        <div class="card-title">📁 Bulk Multi-Link Downloader</div>
+        <p style="font-size: 11px; color: var(--text-sub); margin-bottom: 8px;">Paste multiple links (one URL per line):</p>
+        <textarea id="bulkUrls" class="input-box" placeholder="https://www.tiktok.com/@...&#10;https://www.youtube.com/watch?v=...&#10;https://www.instagram.com/reel/..."></textarea>
+
+        <button class="btn-action btn-purple" onclick="processBulk()">
+          <span>⚡ QUEUE ALL VIDEOS</span>
+        </button>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; margin-bottom: 10px;">
+          <span style="font-size: 12px; font-weight: 800; color: var(--cyan);">Download Queue (<span id="queueCount">0</span>)</span>
+          <button onclick="downloadAllQueue()" style="padding: 6px 12px; border-radius: 8px; background: var(--cyan); color:#000; border:none; font-size:11px; font-weight:800; cursor:pointer;">⬇ Download All</button>
+        </div>
+
+        <div id="bulkQueueContainer">
+          <div style="text-align:center; padding:16px; color:var(--text-sub); font-size:12px;">Queue is empty.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Channel Scanner -->
+    <div id="tab-channel" class="content-pane">
+      <div class="card">
+        <div class="card-title">🔍 Channel & Profile Scanner</div>
+        <input type="text" id="channelUrl" class="input-box" placeholder="Channel/Profile URL (e.g. https://www.tiktok.com/@synelite1)" style="margin-bottom: 10px;">
+        <input type="text" id="folderName" class="input-box" placeholder="Custom Prefix / Label (e.g. Synelite)" style="margin-bottom: 10px;">
+
+        <button class="btn-action btn-primary" onclick="scanChannelReal()">
+          <span id="scanBtnText">🔍 SCAN ALL CHANNEL VIDEOS</span>
+        </button>
+
+        <div id="channelResultsBox" style="margin-top: 16px; display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <span style="font-size: 12px; font-weight: 800; color: var(--cyan);">Found Videos (<span id="chanCount">0</span>)</span>
+            <div style="display:flex; gap:6px;">
+              <button onclick="toggleSelectAll(true)" style="padding: 5px 9px; border-radius: 6px; background: rgba(255,255,255,0.1); color:#fff; border:none; font-size:10px; cursor:pointer;">Select All</button>
+              <button onclick="toggleSelectAll(false)" style="padding: 5px 9px; border-radius: 6px; background: rgba(255,255,255,0.1); color:#fff; border:none; font-size:10px; cursor:pointer;">Clear</button>
+            </div>
+          </div>
+
+          <div id="channelVideosList"></div>
+
+          <button class="btn-action btn-emerald" onclick="downloadSelectedChannel()" style="margin-top: 10px;">
+            <span id="chanBatchBtnText">⬇ DOWNLOAD SELECTED VIDEOS</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: History -->
+    <div id="tab-history" class="content-pane">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div class="card-title" style="margin: 0;">📜 Downloaded History</div>
+          <button onclick="clearHistory()" style="padding: 5px 9px; border-radius: 6px; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); font-size:10px; cursor:pointer;">Clear All</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <footer>
+      MR JD AI SUITE • Web App Edition • Zero APK Issues<br>
+      Add to Home Screen in Chrome for 1-Tap App Icon
+    </footer>
+  </div>
+
+  <div id="toastNotice"></div>
+
+  <script>
+    const API_BASE = window.location.origin;
+    let currentQuality = '1080p';
+    let queueItems = [];
+    let channelVideos = [];
+    let downloadHistory = JSON.parse(localStorage.getItem('mrjd_web_history') || '[]');
+    let currentSourceUrl = '';
+    let currentDownloadTitle = '';
+    let isBatchDownloading = false;
+    let cancelBatchFlag = false;
+    let deferredInstallPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/web/sw.js').catch(() => {});
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installBtn');
+      if (btn) btn.style.display = 'inline-block';
+    });
+
+    async function installPwa() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('installBtn').style.display = 'none';
+    }
+
+    async function checkServerHealth() {
+      const lbl = document.getElementById('statusLabel');
+      const dot = document.querySelector('.status-dot');
+      try {
+        const r = await fetch(API_BASE + '/api/network-info');
+        if (r.ok) {
+          lbl.textContent = location.protocol === 'https:' ? 'ONLINE • HTTPS' : 'ONLINE • WIFI';
+          dot.style.background = '#10b981';
+          return true;
+        }
+      } catch (e) {}
+      lbl.textContent = 'OFFLINE';
+      dot.style.background = '#ef4444';
+      return false;
+    }
+    checkServerHealth();
+
+    function showToast(msg) {
+      const t = document.getElementById('toastNotice');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    function showTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.content-pane').forEach(p => p.classList.remove('active'));
+      const idx = ['single', 'bulk', 'channel', 'history'].indexOf(tabId);
+      if (idx !== -1) {
+        document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+        document.getElementById('tab-' + tabId).classList.add('active');
+      }
+      if (tabId === 'history') renderHistory();
+    }
+
+    function setQuality(el, q) {
+      document.querySelectorAll('.q-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      currentQuality = q;
+      const qLabel = document.getElementById('resQuality');
+      if (qLabel) qLabel.textContent = 'Quality: ' + q;
+    }
+
+    function detectPlatform(url) {
+      if (/tiktok\.com/i.test(url)) return 'TikTok';
+      if (/youtube\.com|youtu\.be/i.test(url)) return 'YouTube';
+      if (/instagram\.com/i.test(url)) return 'Instagram';
+      if (/facebook\.com|fb\.watch/i.test(url)) return 'Facebook';
+      if (/twitter\.com|x\.com/i.test(url)) return 'Twitter/X';
+      if (/pinterest\.com/i.test(url)) return 'Pinterest';
+      return 'Web Media';
+    }
+
+    function triggerBrowserSave(readyUrl, filename) {
+      // Hidden iframe avoids navigating current tab while honoring Content-Disposition: attachment
+      const a = document.createElement('a');
+      a.href = readyUrl;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 2000);
+    }
+
+    async function prepareOnServer(sourceUrl, quality, title) {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 120000);
+      try {
+        const resp = await fetch(API_BASE + '/api/prepare-download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: sourceUrl, quality: quality || currentQuality, title: title || 'MR_JD_Video' }),
+          signal: ctrl.signal
+        });
+        clearTimeout(tid);
+        const data = await resp.json();
+        if (data && data.success && data.downloadPath) {
+          return {
+            ok: true,
+            url: API_BASE + data.downloadPath,
+            filename: data.filename || 'MR_JD_Video.mp4'
+          };
+        }
+        return { ok: false, error: (data && data.error) || 'Failed' };
+      } catch (e) {
+        clearTimeout(tid);
+        return { ok: false, error: e.message || 'Network error' };
+      }
+    }
+
+    async function analyzeSingle() {
+      const url = document.getElementById('singleUrl').value.trim();
+      if (!url) {
+        showToast('Please paste a video link first!');
+        return;
+      }
+
+      const plat = detectPlatform(url);
+      currentSourceUrl = url;
+      currentDownloadTitle = plat + '_Video';
+
+      const resBox = document.getElementById('singleResult');
+      resBox.style.display = 'block';
+      document.getElementById('manualSaveLink').style.display = 'none';
+      document.getElementById('resTitle').textContent = 'Analyzing ' + plat + ' link...';
+      document.getElementById('resPlatform').textContent = 'Platform: ' + plat;
+      document.getElementById('resQuality').textContent = 'Quality: ' + currentQuality;
+      document.getElementById('resThumb').src = '/web/icon-192.png';
+
+      try {
+        const resp = await fetch(API_BASE + '/api/inspect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await resp.json();
+        if (data && data.success && data.results && data.results.length > 0) {
+          const meta = (data.results[0].items && data.results[0].items[0]) || data.results[0];
+          currentDownloadTitle = meta.title || currentDownloadTitle;
+          document.getElementById('resTitle').textContent = currentDownloadTitle;
+          if (meta.thumbnail) document.getElementById('resThumb').src = meta.thumbnail;
+          showToast('Video analyzed! Tap Save Video.');
+          return;
+        }
+        showToast((data && data.errors && data.errors[0] && data.errors[0].error) || 'Could not inspect URL');
+      } catch (e) {
+        showToast('Error analyzing URL');
+      }
+    }
+
+    async function startSingleDownload() {
+      const urlInput = document.getElementById('singleUrl').value.trim();
+      const targetUrl = urlInput || currentSourceUrl;
+      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+        showToast('Please paste a valid video URL!');
+        return;
+      }
+
+      const resBox = document.getElementById('singleResult');
+      resBox.style.display = 'block';
+      const btn = document.getElementById('btnDirectDownload');
+      const qBtn = document.getElementById('quickDlBtn');
+      const manual = document.getElementById('manualSaveLink');
+      if (btn.dataset.busy === '1') return;
+
+      btn.dataset.busy = '1';
+      btn.innerHTML = '<span>⏳ PREPARING VIDEO FOR DOWNLOAD...</span>';
+      qBtn.innerHTML = '<span>⏳ PREPARING...</span>';
+      manual.style.display = 'none';
+
+      try {
+        const res = await prepareOnServer(targetUrl, currentQuality, currentDownloadTitle || detectPlatform(targetUrl));
+        if (res.ok) {
+          triggerBrowserSave(res.url, res.filename);
+          manual.href = res.url;
+          manual.download = res.filename;
+          manual.style.display = 'flex';
+          addToHistory(res.filename, currentQuality, 'Single', res.url);
+          showToast('✅ Downloading: ' + res.filename);
+        } else {
+          showToast('Error: ' + res.error);
+        }
+      } finally {
+        btn.dataset.busy = '0';
+        btn.innerHTML = '<span>⬇ SAVE VIDEO TO PHONE / GALLERY</span>';
+        qBtn.innerHTML = '<span>⬇ DOWNLOAD</span>';
+      }
+    }
+
+    function processBulk() {
+      const text = document.getElementById('bulkUrls').value.trim();
+      if (!text) { showToast('Paste video links first!'); return; }
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => /^https?:\/\//i.test(l));
+      if (lines.length === 0) { showToast('No valid links found!'); return; }
+
+      lines.forEach((l, idx) => {
+        const plat = detectPlatform(l);
+        queueItems.push({
+          id: 'q_' + Date.now() + '_' + idx,
+          url: l,
+          platform: plat,
+          title: plat + '_Video_' + (queueItems.length + 1),
+          quality: currentQuality,
+          status: 'QUEUED',
+          progress: 0,
+          downloadUrl: ''
+        });
+      });
+
+      document.getElementById('bulkUrls').value = '';
+      renderQueue();
+      showToast('Added ' + lines.length + ' videos to queue');
+    }
+
+    function renderQueue() {
+      const c = document.getElementById('bulkQueueContainer');
+      document.getElementById('queueCount').textContent = queueItems.length;
+      if (queueItems.length === 0) {
+        c.innerHTML = '<div style="text-align:center; padding:16px; color:var(--text-sub); font-size:12px;">Queue is empty.</div>';
+        return;
+      }
+
+      c.innerHTML = queueItems.map(item => `
+        <div class="item-card">
+          <div class="item-header">
+            <span class="item-title">${item.title}</span>
+            <span class="item-status status-${item.status.toLowerCase()}">${item.status}</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" style="width: ${item.progress}%"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-sub);">
+            <span>${item.platform} • ${item.quality}</span>
+            ${item.downloadUrl
+              ? `<a href="${item.downloadUrl}" download="${item.title}" style="color:#10b981; font-weight:800;">✅ Save File</a>`
+              : `<a href="javascript:void(0)" onclick="downloadQueueItem('${item.id}')" style="color:var(--cyan); font-weight:700;">⬇ Download</a>`
+            }
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function downloadQueueItem(id) {
+      const item = queueItems.find(i => i.id === id);
+      if (!item || item.status === 'DOWNLOADING') return;
+      item.status = 'DOWNLOADING';
+      item.progress = 55;
+      renderQueue();
+
+      const res = await prepareOnServer(item.url, item.quality, item.title);
+      if (!res.ok) {
+        item.status = 'FAILED';
+        item.progress = 0;
+        renderQueue();
+        showToast('Failed: ' + res.error);
+        return;
+      }
+
+      item.title = res.filename;
+      item.downloadUrl = res.url;
+      item.progress = 100;
+      item.status = 'COMPLETED';
+      renderQueue();
+      triggerBrowserSave(res.url, res.filename);
+      addToHistory(res.filename, item.quality, 'Bulk', res.url);
+    }
+
+    async function downloadAllQueue() {
+      if (queueItems.length === 0) { showToast('Queue is empty!'); return; }
+      if (isBatchDownloading) { showToast('Batch already running!'); return; }
+      isBatchDownloading = true;
+      cancelBatchFlag = false;
+      try {
+        for (let i = 0; i < queueItems.length; i++) {
+          if (cancelBatchFlag) break;
+          if (queueItems[i].status !== 'COMPLETED') {
+            showToast('⏳ Downloading ' + (i + 1) + ' / ' + queueItems.length + '...');
+            await downloadQueueItem(queueItems[i].id);
+            await new Promise(r => setTimeout(r, 600));
+          }
+        }
+        showToast('✅ Bulk queue complete!');
+      } finally {
+        isBatchDownloading = false;
+      }
+    }
+
+    async function scanChannelReal() {
+      const url = document.getElementById('channelUrl').value.trim();
+      const folder = document.getElementById('folderName').value.trim() || 'MR_JD';
+      if (!url) { showToast('Enter channel or profile URL!'); return; }
+
+      const btn = document.getElementById('scanBtnText');
+      btn.textContent = '⏳ SCANNING ALL VIDEOS...';
+
+      try {
+        const resp = await fetch(API_BASE + '/api/inspect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await resp.json();
+        if (data && data.success && data.results && data.results.length > 0) {
+          const rawItems = data.results[0].items || [];
+          if (rawItems.length > 0) {
+            channelVideos = rawItems.map((it, idx) => ({
+              id: it.id || ('vid_' + idx),
+              title: it.title || (folder + '_' + (idx + 1)),
+              thumbnail: it.thumbnail || '/web/icon-192.png',
+              duration: it.durationFormatted || '01:00',
+              url: it.url || url,
+              selected: true,
+              status: '',
+              downloadUrl: '',
+              filename: ''
+            }));
+            document.getElementById('channelResultsBox').style.display = 'block';
+            document.getElementById('chanCount').textContent = channelVideos.length;
+            renderChannelList();
+            showToast('Found ' + channelVideos.length + ' real videos!');
+            btn.textContent = '🔍 SCAN ALL CHANNEL VIDEOS';
+            return;
+          }
+        }
+        showToast('No videos found on that channel.');
+      } catch (e) {
+        showToast('Scan error: ' + e.message);
+      }
+      btn.textContent = '🔍 SCAN ALL CHANNEL VIDEOS';
+    }
+
+    function renderChannelList() {
+      const list = document.getElementById('channelVideosList');
+      list.innerHTML = channelVideos.map((v, i) => `
+        <div class="video-row-card">
+          <input type="checkbox" ${v.selected ? 'checked' : ''} onchange="channelVideos[${i}].selected = this.checked" style="width:18px; height:18px; accent-color:var(--cyan);">
+          <img src="${v.thumbnail}" class="video-row-thumb" alt="Thumb">
+          <div style="flex:1; overflow:hidden;">
+            <div style="font-size:12px; font-weight:700; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${v.title}</div>
+            <div style="font-size:10px; color:var(--cyan); margin-top:2px;">⏱ ${v.duration} ${v.status ? '• ' + v.status : ''}</div>
+          </div>
+          ${v.downloadUrl
+            ? `<a href="${v.downloadUrl}" download="${v.filename}" style="padding:6px 10px; background:#10b981; color:#fff; text-decoration:none; border-radius:8px; font-size:10px; font-weight:800;">Save</a>`
+            : `<button onclick="downloadSingleChannelVid(${i})" style="padding:6px 10px; background:var(--cyan); color:#000; border:none; border-radius:8px; font-size:10px; font-weight:800; cursor:pointer;">⬇</button>`
+          }
+        </div>
+      `).join('');
+    }
+
+    function toggleSelectAll(select) {
+      channelVideos.forEach(v => v.selected = select);
+      renderChannelList();
+    }
+
+    async function downloadSingleChannelVid(idx) {
+      const v = channelVideos[idx];
+      if (!v || v.status === '⏳') return;
+      const folder = document.getElementById('folderName').value.trim() || 'MR_JD';
+      v.status = '⏳';
+      renderChannelList();
+
+      const res = await prepareOnServer(v.url, currentQuality, folder + '_' + v.title);
+      if (res.ok) {
+        v.status = '✅';
+        v.downloadUrl = res.url;
+        v.filename = res.filename;
+        triggerBrowserSave(res.url, res.filename);
+        addToHistory(res.filename, currentQuality, folder, res.url);
+      } else {
+        v.status = '❌';
+        showToast('Failed video #' + (idx + 1));
+      }
+      renderChannelList();
+    }
+
+    async function downloadSelectedChannel() {
+      const selIndices = channelVideos.map((v, i) => v.selected ? i : -1).filter(i => i !== -1);
+      if (selIndices.length === 0) { showToast('Select at least one video!'); return; }
+      if (isBatchDownloading) {
+        cancelBatchFlag = true;
+        showToast('Stopping batch...');
+        return;
+      }
+
+      isBatchDownloading = true;
+      cancelBatchFlag = false;
+      const lbl = document.getElementById('chanBatchBtnText');
+      try {
+        for (let k = 0; k < selIndices.length; k++) {
+          if (cancelBatchFlag) break;
+          lbl.textContent = '⏳ PREPARING ' + (k + 1) + ' / ' + selIndices.length + ' (Tap to Stop)';
+          await downloadSingleChannelVid(selIndices[k]);
+          await new Promise(r => setTimeout(r, 600));
+        }
+        if (!cancelBatchFlag) showToast('✅ Selected videos ready & saving!');
+      } finally {
+        isBatchDownloading = false;
+        lbl.textContent = '⬇ DOWNLOAD SELECTED VIDEOS';
+      }
+    }
+
+    function addToHistory(title, quality, source, url) {
+      downloadHistory.unshift({
+        id: 'h_' + Date.now(),
+        title, quality, source, url: url || '',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      if (downloadHistory.length > 50) downloadHistory.pop();
+      localStorage.setItem('mrjd_web_history', JSON.stringify(downloadHistory));
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (downloadHistory.length === 0) {
+        list.innerHTML = '<div style="text-align:center; padding:16px; color:var(--text-sub); font-size:12px;">No downloads yet.</div>';
+        return;
+      }
+      list.innerHTML = downloadHistory.map(h => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:rgba(3,7,18,0.68); border:1px solid rgba(255,255,255,0.06); border-radius:10px; margin-bottom:8px; gap:8px;">
+          <div style="overflow:hidden; flex:1;">
+            <div style="font-size:12px; font-weight:700; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${h.title}</div>
+            <div style="font-size:10px; color:var(--cyan);">${h.quality} • ${h.source} • ${h.time}</div>
+          </div>
+          ${h.url
+            ? `<a href="${h.url}" download="${h.title}" style="font-size:10px; color:#10b981; font-weight:800; text-decoration:none; padding:5px 8px; border:1px solid #10b981; border-radius:8px;">⬇ Save</a>`
+            : `<span style="font-size:10px; color:var(--emerald); font-weight:800;">SAVED</span>`
+          }
+        </div>
+      `).join('');
+    }
+
+    function clearHistory() {
+      downloadHistory = [];
+      localStorage.removeItem('mrjd_web_history');
+      renderHistory();
+    }
+  </script>
+</body>
+</html>

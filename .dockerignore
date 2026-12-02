@@ -1,0 +1,9 @@
+node_modules
+*.exe
+*.apk
+*.sqlite
+*.sqlite-*
+downloads
+.env
+client/src
+client/node_modules
