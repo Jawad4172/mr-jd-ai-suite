@@ -482,34 +482,94 @@ function buildYtdlpFormatArgs(quality: string): { isAudio: boolean; args: string
   }
   const heightMatch = q.match(/(\d{3,4})p/) || (q === '4k' ? ['2160'] : q === '2k' ? ['1440'] : null);
   const height = heightMatch ? (heightMatch[1] || heightMatch[0]) : null;
+  const sortArg = height ? `vcodec:h264,res:${height},acodec:m4a` : 'vcodec:h264,acodec:m4a';
   const fmt = height
-    ? `bestvideo[height<=${height}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=${height}]+bestaudio/best[height<=${height}]/best`
-    : 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best';
-  return { isAudio: false, args: ['-f', fmt, '--merge-output-format', 'mp4'] };
+    ? `bv*[vcodec^=avc][height<=${height}]+ba[acodec^=mp4a]/b[vcodec^=avc][height<=${height}]/bv*[height<=${height}]+ba/b[height<=${height}]/bv*+ba/b`
+    : 'bv*[vcodec^=avc]+ba[acodec^=mp4a]/b[vcodec^=avc]/bv*+ba/b';
+  return { isAudio: false, args: ['-S', sortArg, '-f', fmt, '--merge-output-format', 'mp4'] };
 }
 
-function runYtdlpCapture(args: string[], timeoutMs = 120_000): Promise<string> {
+function runProcessCapture(bin: string, args: string[], timeoutMs = 120_000): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(config.ytdlpPath, args, { windowsHide: true });
+    const proc = spawn(bin, args, { windowsHide: true });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => {
       try { proc.kill('SIGKILL'); } catch { /* ignore */ }
-      reject(new Error('Extractor timed out.'));
+      reject(new Error(`${path.basename(bin)} timed out.`));
     }, timeoutMs);
 
     proc.stdout.on('data', (c: Buffer) => { stdout += c.toString(); });
     proc.stderr.on('data', (c: Buffer) => { stderr += c.toString(); });
     proc.on('close', (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(stdout);
-      else reject(new Error(stderr.trim() || `yt-dlp exited with code ${code}`));
+      resolve({ code, stdout, stderr });
     });
     proc.on('error', (err) => {
       clearTimeout(timer);
       reject(err);
     });
   });
+}
+
+async function runYtdlpCapture(args: string[], timeoutMs = 120_000): Promise<string> {
+  const res = await runProcessCapture(config.ytdlpPath, args, timeoutMs);
+  if (res.code === 0) return res.stdout;
+  throw new Error(res.stderr.trim() || `yt-dlp exited with code ${res.code}`);
+}
+
+async function ensurePlayableMp4(inputPath: string): Promise<string> {
+  const ffmpegBin = config.ffmpegPath || 'ffmpeg';
+  const probe = await runProcessCapture(ffmpegBin, ['-i', inputPath], 15_000);
+  const info = probe.stderr || probe.stdout || '';
+
+  const videoMatch = info.match(/Stream #0:\d+.*?: Video: ([a-zA-Z0-9_]+)/);
+  if (!videoMatch) {
+    throw new Error('Downloaded stream has no video track (audio-only).');
+  }
+
+  const vcodec = videoMatch[1].toLowerCase();
+  const audioMatch = info.match(/Stream #0:\d+.*?: Audio: ([a-zA-Z0-9_]+)/);
+  const acodec = audioMatch ? audioMatch[1].toLowerCase() : '';
+
+  // Already H.264 + AAC (or no audio): ready for every mobile Gallery & browser
+  if (vcodec === 'h264' && (!acodec || acodec === 'aac')) {
+    return inputPath;
+  }
+
+  // Transcode VP9/AV1/HEVC or Opus into universal H.264 + AAC MP4
+  const fixedPath = inputPath.replace(/\.[^.]+$/, '_h264.mp4');
+  const vArgs = vcodec === 'h264' ? ['-c:v', 'copy'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p'];
+  const aArgs = !acodec || acodec === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '128k'];
+  const conv = await runProcessCapture(ffmpegBin, ['-y', '-i', inputPath, ...vArgs, ...aArgs, '-movflags', '+faststart', fixedPath], 120_000);
+  if (conv.code === 0 && fs.existsSync(fixedPath) && fs.statSync(fixedPath).size > 0) {
+    try { fs.unlinkSync(inputPath); } catch { /* ignore */ }
+    return fixedPath;
+  }
+  return inputPath;
+}
+
+async function downloadInstagramEmbedFallback(targetUrl: string, outPath: string): Promise<boolean> {
+  const m = targetUrl.match(/instagram\.com\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
+  if (!m) return false;
+  const embedUrl = `https://www.instagram.com/p/${m[1]}/embed/captioned/`;
+  const resp = await fetch(embedUrl, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' }
+  });
+  if (!resp.ok) return false;
+  const html = await resp.text();
+  const vidMatch =
+    html.match(/"video_url":"(https:[^"]+)"/) ||
+    html.match(/"video_url\\":\\"(https:[^"\\]+)/) ||
+    html.match(/(https:\\\/\\\/[^"'\s<>]+\.mp4[^"'\s<>]*)/);
+  if (!vidMatch) return false;
+  const rawVideoUrl = vidMatch[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/');
+  const vResp = await fetch(rawVideoUrl);
+  if (!vResp.ok) return false;
+  const buf = Buffer.from(await vResp.arrayBuffer());
+  if (buf.length < 10_000) return false;
+  fs.writeFileSync(outPath, buf);
+  return true;
 }
 
 async function prepareMediaFile(targetUrl: string, quality: string, rawTitle: string): Promise<CachedMediaItem> {
@@ -547,13 +607,29 @@ async function prepareMediaFile(targetUrl: string, quality: string, rawTitle: st
       if (config.cookiesFilePath) args.push('--cookies', config.cookiesFilePath);
       args.push(targetUrl);
 
-      await runYtdlpCapture(args);
-      const createdFiles = fs.readdirSync(MOBILE_CACHE_DIR).filter((f) => f.startsWith(fileId) && !f.endsWith('.part'));
-      if (createdFiles.length === 0) {
+      let finalPath = '';
+      try {
+        await runYtdlpCapture(args);
+        const createdFiles = fs.readdirSync(MOBILE_CACHE_DIR).filter((f) => f.startsWith(fileId) && !f.endsWith('.part'));
+        if (createdFiles.length > 0) {
+          finalPath = path.join(MOBILE_CACHE_DIR, createdFiles[0]);
+        }
+      } catch (ytErr) {
+        if (!isAudio && /instagram\.com/i.test(targetUrl)) {
+          const igOut = path.join(MOBILE_CACHE_DIR, `${fileId}.mp4`);
+          const ok = await downloadInstagramEmbedFallback(targetUrl, igOut);
+          if (ok) finalPath = igOut;
+        }
+        if (!finalPath) throw ytErr;
+      }
+
+      if (!finalPath) {
         throw new Error('Media extraction produced no output file.');
       }
 
-      const finalPath = path.join(MOBILE_CACHE_DIR, createdFiles[0]);
+      if (!isAudio) {
+        finalPath = await ensurePlayableMp4(finalPath);
+      }
       const finalExt = path.extname(finalPath).replace(/^\./, '').toLowerCase() || ext;
       const mimeType = finalExt === 'mp3' ? 'audio/mpeg' : 'video/mp4';
       const item: CachedMediaItem = {
